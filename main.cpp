@@ -58,7 +58,8 @@ void turnOffCellBalancing(){
 void selfChecks(LTC681xParallelBus& ltcBusInterface){
 	ltcBusInterface.WakeupBus();
 	LTC681xBus::BusCommand command = LTC681xBus::BuildBroadcastBusCommand(StartSelfTestCellVoltage(AdcMode::k7k, SelfTestMode::kSelfTest1));
-	ltcBusInterface.SendCommand(command);
+	LTC681xBus::LTC681xBusStatus testStat =	ltcBusInterface.SendCommand(command);
+	
 	uint8_t results[24] = {0};
 
 	ThisThread::sleep_for(3ms);
@@ -113,6 +114,8 @@ void selfChecks(LTC681xParallelBus& ltcBusInterface){
 			printf("%x\n", RealGpioTest[j]);
 		}
 	}
+
+
 }
 
 
@@ -120,10 +123,11 @@ void checkCellVoltages(LTC681xParallelBus& ltcBusInterface){
 
 	printf("check cell voltage \n");
 	
-	turnOffCellBalancing();
-
-	LTC681xBus::BusCommand command = LTC681xParallelBus::BuildBroadcastBusCommand(StartCellVoltageADC(AdcMode::k7k, false, CellSelection::kAll));
+	
+	// turnOffCellBalancing();
 	ltcBusInterface.WakeupBus();
+	LTC681xBus::BusCommand command = LTC681xParallelBus::BuildBroadcastBusCommand(StartCellVoltageADC(AdcMode::k7k, false, CellSelection::kAll));
+	// ltcBusInterface.WakeupBus();
 	// stat = ltcBusInterface.SendCommand(command);
 
 	LTC681xBus::LTC681xBusStatus stat = ltcBusInterface.SendCommand(command);
@@ -138,8 +142,8 @@ void checkCellVoltages(LTC681xParallelBus& ltcBusInterface){
 	}
 
 
-	ThisThread::sleep_for(3ms);
-	ltcBusInterface.WakeupBus();
+	ThisThread::sleep_for(5ms);
+	// ltcBusInterface.WakeupBus();
 	for(uint8_t i = 0; i < NUM_CELL_BANKS; i++){
 		command = LTC681xParallelBus::BuildAddressedBusCommand(PollADCStatus(), i);
 		stat = ltcBusInterface.SendCommand(command);
@@ -149,11 +153,10 @@ void checkCellVoltages(LTC681xParallelBus& ltcBusInterface){
 			return;
 		}
 	}
-	ThisThread::sleep_for(3ms);
+	// ThisThread::sleep_for(3ms);
 	uint8_t voltageRawResults[24] = {};
-	ltcBusInterface.WakeupBus();
+	// ltcBusInterface.WakeupBus();
 	for(uint8_t i = 0; i < NUM_CELL_BANKS; i++){
-		//ltcBusInterface.WakeupBus();
 		command = LTC681xParallelBus::BuildAddressedBusCommand(ReadCellVoltageGroupA(), i);
 		stat = ltcBusInterface.SendReadCommand(command, (uint8_t*)voltageRawResults);
 		command = LTC681xParallelBus::BuildAddressedBusCommand(ReadCellVoltageGroupB(), i);
@@ -164,11 +167,12 @@ void checkCellVoltages(LTC681xParallelBus& ltcBusInterface){
 		stat = ltcBusInterface.SendReadCommand(command, (uint8_t*)voltageRawResults+18);
 
 		uint16_t* realVoltage = (uint16_t*)voltageRawResults;
+
 		printf("voltages for bank: %d\n", i);
 		for(uint8_t j = 0; j < 12; j++){
 
 				if(BMS_CELL_MAP[j] != -1){
-					printf("Cell %d voltage: %f\n", j, realVoltage[j]*0.0000f);
+					printf("Cell %d voltage: %f\n", j, realVoltage[j]);
 				}
 				// printf("BMS MAP VAL %d ", BMS_CELL_MAP[j]);
 				// printf("Cell %d voltage: %x\n", j, realVoltage[j]);
@@ -246,7 +250,7 @@ void checkTemperatures(LTC681xParallelBus& ltcBusInterface){
 
 
 int main(){
-	ThisThread::sleep_for(500ms);
+	//ThisThread::sleep_for(500ms);
 	//printf("mainfunction\n");
 	initalizeIO();
 	LTC681xParallelBus ltcBusInterface(spiInterface);
@@ -262,9 +266,9 @@ int main(){
 		printf("unable to wakeup bus\n");
 	}
 
-	printf("Running self checks");
+	// printf("Running self checks");
 
-	selfChecks(ltcBusInterface);
+	// selfChecks(ltcBusInterface);
 
 	queue.call_every(2000, checkCellVoltages, ltcBusInterface);
 	queue.call_every(2000, checkTemperatures, ltcBusInterface);
